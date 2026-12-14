@@ -1,7 +1,7 @@
 diff -Nru a/lib/CAPI/CMakeLists.txt b/lib/CAPI/CMakeLists.txt
 --- a/lib/CAPI/CMakeLists.txt	2026-12-14 10:31:06.351889639 +0000
 +++ b/lib/CAPI/CMakeLists.txt	2026-12-14 10:31:06.353584387 +0000
-@@ -25,3 +25,21 @@
+@@ -25,3 +25,22 @@
  
  target_include_directories(AIECAPI PUBLIC ${VITIS_AIETOOLS_DIR}/include)
  
@@ -18,19 +18,25 @@ diff -Nru a/lib/CAPI/CMakeLists.txt b/lib/CAPI/CMakeLists.txt
 +    ${_mlir_capi_libs}
 +    AIECAPI
 +)
++# The version script exports only the C API. (Not `--exclude-libs`: that would also
++# hide `LLVMGetVersion`, which comes from a static library.)
 +target_link_options(MLIR-AIE-C PRIVATE
-+  "-Wl,--exclude-libs,ALL"
 +  "-Wl,-Bsymbolic"
 +  "-Wl,--version-script=${CMAKE_CURRENT_SOURCE_DIR}/MLIR-AIE-C.map"
 +)
 diff -Nru a/lib/CAPI/MLIR-AIE-C.map b/lib/CAPI/MLIR-AIE-C.map
 --- a/lib/CAPI/MLIR-AIE-C.map	1970-01-01 00:00:00.000000000 +0000
 +++ b/lib/CAPI/MLIR-AIE-C.map	2026-12-14 10:31:06.355997171 +0000
-@@ -0,0 +1,7 @@
+@@ -0,0 +1,12 @@
 +{
 +  global:
 +    mlir*;
 +    aie*;
++    getAieRtControl;
++    freeAieRtControl;
++    # to ask which LLVM the library was built from. Julia's LLVM exports it too;
++    # -Bsymbolic keeps this library's own uses bound to its copy.
++    LLVMGetVersion;
 +  local:
 +    *;
 +};

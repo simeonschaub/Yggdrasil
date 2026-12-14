@@ -92,6 +92,10 @@ atomic_patch -p1 ${WORKSPACE}/srcdir/patches/aievec-shift-trunc-srs-floor.patch
 # Builds libMLIR-AIE-C: MLIR's C API and the AIE dialects' in one library that exports
 # nothing else, for MLIR.jl to load next to Julia's LLVM (and other MLIRs).
 atomic_patch -p1 ${WORKSPACE}/srcdir/patches/capi-aggregate-library.patch
+# Fixes to the C API: defines `aieRegisterAllDialects`, which was only declared, adds a
+# C-callable `aieBlockFloatTypeGetFromName`, and drops the declaration of a function
+# that no longer exists.
+atomic_patch -p1 ${WORKSPACE}/srcdir/patches/capi-fixes.patch
 
 CMAKE_FLAGS=()
 CMAKE_FLAGS+=(-DCMAKE_INSTALL_PREFIX=${prefix})

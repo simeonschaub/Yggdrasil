@@ -1,0 +1,84 @@
+diff -Nru a/include/aie-c/Dialects.h b/include/aie-c/Dialects.h
+--- a/include/aie-c/Dialects.h	2026-12-14 11:39:11.966528239 +0000
++++ b/include/aie-c/Dialects.h	2026-12-14 11:39:21.136486821 +0000
+@@ -9,7 +9,9 @@
+ #define AIE_C_DIALECTS_H
+ 
+ #include "mlir-c/IR.h"
++#ifdef __cplusplus
+ #include <string>
++#endif
+ 
+ #ifdef __cplusplus
+ extern "C" {
+@@ -32,8 +34,13 @@
+ //===---------------------------------------------------------------------===//
+ 
+ MLIR_CAPI_EXPORTED bool aieTypeIsBlockFloatType(MlirType type);
++#ifdef __cplusplus
+ MLIR_CAPI_EXPORTED MlirType aieBlockFloatTypeGet(MlirContext ctx,
+                                                  const std::string &blockType);
++#endif
++/// The block float type of the given block type name, e.g. "v8bfp16ebs8".
++MLIR_CAPI_EXPORTED MlirType aieBlockFloatTypeGetFromName(MlirContext ctx,
++                                                         MlirStringRef blockType);
+ 
+ //===---------------------------------------------------------------------===//
+ // Data layout
+diff -Nru a/include/aie-c/TargetModel.h b/include/aie-c/TargetModel.h
+--- a/include/aie-c/TargetModel.h	2026-12-14 11:39:11.971340721 +0000
++++ b/include/aie-c/TargetModel.h	2026-12-14 11:39:11.997888924 +0000
+@@ -182,9 +182,6 @@
+                                      const int64_t *sizes,
+                                      const int64_t *strides, int64_t len);
+ 
+-MLIR_CAPI_EXPORTED uint32_t aieTargetModelGetMaxChannelNumForAdjacentTile(
+-    AieTargetModel targetModel, int col, int row);
+-
+ MLIR_CAPI_EXPORTED uint32_t aieTargetModelGetNumDestSwitchboxConnections(
+     AieTargetModel targetModel, int col, int row, uint32_t bundle);
+ 
+diff -Nru a/lib/CAPI/Dialects.cpp b/lib/CAPI/Dialects.cpp
+--- a/lib/CAPI/Dialects.cpp	2026-12-14 11:39:11.961438385 +0000
++++ b/lib/CAPI/Dialects.cpp	2026-12-14 11:39:54.723562700 +0000
+@@ -15,6 +15,7 @@
+ #include "aie/Dialect/XLLVM/XLLVMDialect.h"
+ 
+ #include "mlir/CAPI/Registration.h"
++#include "mlir/CAPI/Support.h"
+ 
+ MLIR_DEFINE_CAPI_DIALECT_REGISTRATION(AIE, aie, xilinx::AIE::AIEDialect)
+ MLIR_DEFINE_CAPI_DIALECT_REGISTRATION(AIEX, aiex, xilinx::AIEX::AIEXDialect)
+@@ -47,6 +48,11 @@
+   return wrap(xilinx::AIEX::BlockFloatType::get(unwrap(ctx), blockType));
+ }
+ 
++MlirType aieBlockFloatTypeGetFromName(MlirContext ctx, MlirStringRef blockType) {
++  return wrap(
++      xilinx::AIEX::BlockFloatType::get(unwrap(ctx), unwrap(blockType).str()));
++}
++
+ //===---------------------------------------------------------------------===//
+ // Data layout
+ //===---------------------------------------------------------------------===//
+diff -Nru a/lib/CAPI/Registration.cpp b/lib/CAPI/Registration.cpp
+--- a/lib/CAPI/Registration.cpp	2026-12-14 11:39:11.955924852 +0000
++++ b/lib/CAPI/Registration.cpp	2026-12-14 11:39:11.997529446 +0000
+@@ -21,6 +21,7 @@
+ #include "mlir/InitAllDialects.h"
+ #include "mlir/InitAllExtensions.h"
+ #include "mlir/Target/LLVMIR/Dialect/All.h"
++#include "mlir/CAPI/IR.h"
+ 
+ using namespace llvm;
+ using namespace mlir;
+@@ -45,3 +46,9 @@
+   xilinx::registerAllAIEToLLVMIRTranslations(registry);
+   registerAllToLLVMIRTranslations(registry);
+ }
++
++void aieRegisterAllDialects(MlirContext context) {
++  DialectRegistry registry;
++  xilinx::registerAllDialects(registry);
++  unwrap(context)->appendDialectRegistry(registry);
++}
