@@ -1,0 +1,36 @@
+diff -Nru a/lib/CAPI/CMakeLists.txt b/lib/CAPI/CMakeLists.txt
+--- a/lib/CAPI/CMakeLists.txt	2026-12-14 10:31:06.351889639 +0000
++++ b/lib/CAPI/CMakeLists.txt	2026-12-14 10:31:06.353584387 +0000
+@@ -25,3 +25,21 @@
+ 
+ target_include_directories(AIECAPI PUBLIC ${VITIS_AIETOOLS_DIR}/include)
+ 
++
++# A self-contained C API library: upstream MLIR's C API and the AIE dialects' in one
++# shared library, the way upstream builds libMLIR-C. LLVM and MLIR are linked in
++# statically, and only the C API is exported, so that this library can be loaded into a
++# process that has other copies of LLVM and MLIR (Julia's, or another MLIR's) without
++# their symbols interposing on each other's.
++get_property(_mlir_capi_libs GLOBAL PROPERTY MLIR_UPSTREAM_CAPI_LIBS)
++add_mlir_aggregate(MLIR-AIE-C
++  SHARED
++  EMBED_LIBS
++    ${_mlir_capi_libs}
++    AIECAPI
++)
++target_link_options(MLIR-AIE-C PRIVATE
++  "-Wl,--exclude-libs,ALL"
++  "-Wl,-Bsymbolic"
++  "-Wl,--version-script=${CMAKE_CURRENT_SOURCE_DIR}/MLIR-AIE-C.map"
++)
+diff -Nru a/lib/CAPI/MLIR-AIE-C.map b/lib/CAPI/MLIR-AIE-C.map
+--- a/lib/CAPI/MLIR-AIE-C.map	1970-01-01 00:00:00.000000000 +0000
++++ b/lib/CAPI/MLIR-AIE-C.map	2026-12-14 10:31:06.355997171 +0000
+@@ -0,0 +1,7 @@
++{
++  global:
++    mlir*;
++    aie*;
++  local:
++    *;
++};

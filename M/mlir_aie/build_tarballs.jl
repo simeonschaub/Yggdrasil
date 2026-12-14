@@ -89,6 +89,9 @@ atomic_patch -p1 ${WORKSPACE}/srcdir/patches/aievec-ups-i8-aie2p.patch
 atomic_patch -p1 ${WORKSPACE}/srcdir/patches/aievec-srs-saturate-aie2p.patch
 atomic_patch -p1 ${WORKSPACE}/srcdir/patches/aievec-aie2p-narrow-int-add-srs.patch
 atomic_patch -p1 ${WORKSPACE}/srcdir/patches/aievec-shift-trunc-srs-floor.patch
+# Builds libMLIR-AIE-C: MLIR's C API and the AIE dialects' in one library that exports
+# nothing else, for MLIR.jl to load next to Julia's LLVM (and other MLIRs).
+atomic_patch -p1 ${WORKSPACE}/srcdir/patches/capi-aggregate-library.patch
 
 CMAKE_FLAGS=()
 CMAKE_FLAGS+=(-DCMAKE_INSTALL_PREFIX=${prefix})
@@ -141,11 +144,20 @@ cmake -B build -S . -GNinja "${CMAKE_FLAGS[@]}"
 # and the NPU instruction stream are emitted by aie-translate, which already
 # links xaienginecdo_static from the same submodule. `add_subdirectory(bootgen)`
 # and `add_subdirectory(aiecc)` are unconditional, so no extra flags are needed.
-ninja -C build -j${nproc} aie-opt aie-translate aiecc
+ninja -C build -j${nproc} aie-opt aie-translate aiecc MLIR-AIE-C
 
 install -Dm755 build/bin/aie-opt "${bindir}/aie-opt${exeext}"
 install -Dm755 build/bin/aie-translate "${bindir}/aie-translate${exeext}"
 install -Dm755 build/bin/aiecc "${bindir}/aiecc${exeext}"
+install -Dm755 build/lib/libMLIR-AIE-C.${dlext} "${libdir}/libMLIR-AIE-C.${dlext}"
+# The C API headers the library implements, to generate bindings from, with the headers
+# they include: LLVM's C API, MLIR's configuration, and the generated pass constructors.
+mkdir -p ${includedir}
+cp -r ${WORKSPACE}/srcdir/llvm-install/include/{mlir-c,llvm-c} ${includedir}/
+(cd ${WORKSPACE}/srcdir/llvm-install/include &&
+ find mlir -name '*.capi.h.inc' -o -path mlir/Config/mlir-config.h |
+ xargs -I{} install -Dm644 {} ${includedir}/{})
+cp -r include/aie-c ${includedir}/
 """
 
 # mlir-aie's tools drive AIE devices from a Linux host, and the NPUs they target are
@@ -160,6 +172,7 @@ products = [
     ExecutableProduct("aie-opt", :aie_opt),
     ExecutableProduct("aie-translate", :aie_translate),
     ExecutableProduct("aiecc", :aiecc),
+    LibraryProduct("libMLIR-AIE-C", :libmlir_aie_c; dont_dlopen = true),
 ]
 
 # LLVM and MLIR are built above rather than depended on, so there is nothing here
